@@ -11,11 +11,12 @@ fi
 BASE_DIR="${CALLER_HOME}/neptunik"
 
 # >>> EDYTUJ TYLKO TEN LINK PRZED URUCHOMIENIEM <<<
-DOWNLOAD_URL="https://pub-e1b06c9c8c3f481d81fa9619f12d0674.r2.dev/image/v2/ubuntu_20-dr_neptune_prover-3.4.2.tar.gz"
+# Przykład dla 3.5.0:
+DOWNLOAD_URL="https://pub-e1b06c9c8c3f481d81fa9619f12d0674.r2.dev/image/v2/ubuntu_20-dr_neptune_prover-3.5.0.tar.gz"
 
 # --- Automatyczne wyciągnięcie nazwy pliku i wersji z URL ---
-ARCHIVE="$(basename "${DOWNLOAD_URL}")"                                        # np. ubuntu_20-dr_neptune_prover-3.4.2.tar.gz
-NEW_VER="$(echo "${ARCHIVE}" | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+')"             # np. 3.4.2
+ARCHIVE="$(basename "${DOWNLOAD_URL}")"                           # ubuntu_20-dr_neptune_prover-3.5.0.tar.gz
+NEW_VER="$(echo "${ARCHIVE}" | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+')" # 3.5.0
 if [ -z "${NEW_VER}" ]; then
   echo "❌ Nie udało się wyciągnąć numeru wersji z URL: ${DOWNLOAD_URL}" >&2
   exit 1
@@ -41,7 +42,7 @@ if [ -L "${BASE_DIR}/current" ] || [ -d "${BASE_DIR}/current" ]; then
   fi
 fi
 
-# 2) Pobierz nową paczkę
+# 2) Pobierz nową paczkę (z nazwą zgodną z URL)
 echo "==> Pobieram nową wersję z: ${DOWNLOAD_URL}"
 rm -f "${ARCHIVE}"
 wget -q --show-progress -O "${ARCHIVE}" "${DOWNLOAD_URL}"
@@ -67,13 +68,13 @@ fi
 chmod +x "${NEW_DIR}/dr_neptune_prover" || true
 chmod +x "${NEW_DIR}/"*.sh || true
 
-# 7) Podmień symlink 'current' (dla kompatybilności)
+# 7) Symlink 'current' (dla kompatybilności z innymi skryptami)
 ln -sfn "${NEW_DIR}" "${BASE_DIR}/current"
 
-# 8) Sprzątanie
+# 8) Sprzątanie archiwum
 rm -f "${ARCHIVE}"
 
-# 9) Konfiguracja – tylko podgląd
+# 9) Konfiguracja – info na ekran
 echo "==> 📋 Odczytuję konfigurację z inner_guesser.sh..."
 INNER_FILE="${NEW_DIR}/inner_guesser.sh"
 RUN_TASKS="NIEZNANE"; ACCOUNT="NIEZNANE"
@@ -88,24 +89,20 @@ echo "accountname=${ACCOUNT}"
 echo "======================="
 echo ""
 
-# 10) Start z katalogu NOWEJ WERSJI + logi, a po ^C zostajesz w tym katalogu
+# 10) Start z katalogu NOWEJ WERSJI + logi, po ^C zostań w tym katalogu
 echo "==> 🚀 Uruchamiam minera z katalogu: ${NEW_DIR}"
 cd "${NEW_DIR}"
-
-# Start jako root (tak jak chcesz)
 sudo ./start_guesser.sh
 
-# Tailing logu na żywo (przetrwa ^C bez wywalania skryptu)
 sleep 2
-echo "📜 Live log (guesser.log). Naciśnij Ctrl+C, aby zakończyć podgląd i zostać w ${NEW_DIR}."
+echo "📜 Live log (guesser.log). Naciśnij Ctrl+C, aby zakończyć podgląd i pozostać w ${NEW_DIR}."
 set +e
 sudo tail -n 100 -f guesser.log
 TAIL_STATUS=$?
 set -e
 echo "🔚 Log tail zakończony (status: ${TAIL_STATUS}). Pozostajesz w: ${NEW_DIR}"
 
-# ⬇️ To jest klucz: zastępujemy proces skryptu powłoką w NEW_DIR,
-# tak aby po ^C nie wracać do ~/neptunik, tylko zostać tu.
+# Pozostań w katalogu nowej wersji w interaktywnej powłoce
 if [ "${CALLER}" != "root" ]; then
   exec sudo -u "${CALLER}" -H bash -i
 else
